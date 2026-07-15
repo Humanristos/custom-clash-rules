@@ -1,0 +1,43 @@
+name: Auto Sync and Strip ASN Rules
+
+# 触发条件：什么时候执行这个脚本？
+on:
+  schedule:
+    - cron: '0 2 * * *'  # 每天 UTC 时间凌晨 2 点自动运行一次
+  workflow_dispatch:     # 允许你在网页上点击按钮手动运行
+
+jobs:
+  update-rules:
+    runs-on: ubuntu-latest # 使用 GitHub 免费提供的 Ubuntu 服务器运行
+    
+    steps:
+      # 1. 把你的代码仓库克隆到这台临时服务器上
+      - name: Checkout Repository
+        uses: actions/checkout@v3
+
+      # 2. 下载大佬的规则，过滤掉 ASN，然后存入 rules 文件夹
+      - name: Download and Process Rules
+        run: |
+          mkdir -p rules # 创建一个名为 rules 的文件夹
+          
+          # 【原理】：curl 负责下载文件，grep -v 'IP-ASN' 负责把包含 IP-ASN 的行删掉，> 负责将结果保存到你的文件夹
+          
+          # 处理 OpenAI
+          curl -s https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/OpenAI/OpenAI.list | grep -v 'IP-ASN' > rules/OpenAI.list
+          
+          # 处理 Copilot
+          curl -s https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Copilot/Copilot.list | grep -v 'IP-ASN' > rules/Copilot.list
+          
+          # 处理 Telegram
+          curl -s https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Telegram/Telegram.list | grep -v 'IP-ASN' > rules/Telegram.list
+          
+          # 如果你还有其他需要清洗的规则，可以依葫芦画瓢加在这里...
+
+      # 3. 将处理好的文件提交并推送到你的 GitHub 仓库
+      - name: Commit and Push
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add rules/
+          git commit -m "Auto update rules and strip IP-ASN" || exit 0 # 如果内容没变化就不提交
+          git push
